@@ -74,12 +74,12 @@ public class AzureSearchIndexAdmin {
 	 * @param adminKey
 	 * @param serviceName
 	 * @param indexName
-	 * @param outFileName
+	 * @param outFileBaseName
 	 * @throws IOException
 	 */
-	public void get(String adminKey, String serviceName, String indexName, String outFileName) throws IOException {
+	public void get(String adminKey, String serviceName, String indexName, String outFileBaseName) throws IOException {
 
-		File outFile = new File(outFileName);
+		File outFile = new File(outFileBaseName);
 
 		String outFileName1 = outFile.getName();
 
