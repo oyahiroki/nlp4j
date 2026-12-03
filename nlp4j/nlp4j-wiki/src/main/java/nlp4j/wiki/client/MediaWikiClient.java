@@ -178,7 +178,7 @@ public class MediaWikiClient implements Closeable {
 
 		String url = "https://" + host + "/w/api.php";
 
-		System.err.println(url);
+		logger.info("url: " + url);
 
 		Map<String, String> headers = new LinkedHashMap<>();
 		{
@@ -197,7 +197,7 @@ public class MediaWikiClient implements Closeable {
 
 		NlpServiceResponse res = client.get(url, headers, params);
 
-		System.err.println(res.getResponseCode());
+		logger.info("response: " + res.getResponseCode());
 
 		// content-type
 		JsonObject jo = res.getAsJsonObject();
@@ -398,8 +398,7 @@ public class MediaWikiClient implements Closeable {
 				if (logger.isDebugEnabled()) {
 					logger.debug(JsonUtils.prettyPrint(pages));
 				}
-				System.err.println(JsonUtils.prettyPrint(pages));
-
+				
 				for (int n = 0; n < pages.size(); n++) {
 					String page_type = pages.get(n).getAsJsonObject().get("type").getAsString();
 					String page_title = pages.get(n).getAsJsonObject().get("title").getAsString();

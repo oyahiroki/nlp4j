@@ -17,17 +17,27 @@ public class StarbucksStoreNumberCrawler002 {
 		File file = new File(
 				"file/nlp4j.webcrawler.starbucksjapan" + "/out_" + DateUtils.get_yyyyMMdd_HHmmss() + ".txt");
 
+		int count_notfound = 0;
+
+		int start = 1899;
+
 		try (PrintWriter pw = IOUtils.printWriter(file);) {
-			for (int n = 1 + 1000; n <= (1000 + 1000); n++) {
-				getStoreNumber(n, pw);
+			for (int n = start; n <= (start + 1000); n++) {
+				boolean b = getStoreNumber(n, pw);
+				if (b == false) {
+					count_notfound++;
+					if (count_notfound > 10) {
+						return;
+					}
+				}
 				Thread.sleep(1000);
 			}
-
+			pw.flush();
 		}
 
 	}
 
-	private static void getStoreNumber(int storeNum, PrintWriter pw) {
+	private static boolean getStoreNumber(int storeNum, PrintWriter pw) {
 //		int storeNum = 32;
 		String url = "https://store.starbucks.co.jp/detail-" + storeNum + "/";
 
@@ -39,15 +49,17 @@ public class StarbucksStoreNumberCrawler002 {
 			{
 				pw.println(storeNum + "\t" + els.get(0).text() + "\t" + url);
 				System.out.println(storeNum + "\t" + els.get(0).text() + "\t" + url);
+				return true;
 			}
 
 		} catch (IOException e) {
 //			e.printStackTrace();
 //			pw.println(storeNum + "\t" + "NOT_FOUND" + "\t" + url);
 			System.out.println(storeNum + "\t" + "NOT_FOUND" + "\t" + url);
+			return false;
 		}
 
-		pw.flush();
+//		pw.flush();
 
 	}
 

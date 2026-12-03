@@ -106,6 +106,10 @@ public class JapaneseSearchRecordEnricher implements SearchRecordEnricher {
 
 			String wordField = toWordField(upos);
 
+			if (!SearchRecordEnrichers.DEFAULT_WORD_FIELDS.contains(wordField)) {
+				continue;
+			}
+
 			String wordKey = wordField + "\t" + lex;
 
 			if (registered.add(wordKey)) {

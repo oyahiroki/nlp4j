@@ -6,8 +6,18 @@
 package nlp4j.lucene;
 
 import java.util.Locale;
+import java.util.Set;
 
 public final class SearchRecordEnrichers {
+
+	/**
+	 * 自然言語エンリッチ処理でデフォルトとして作成する word.* フィールドのセット。
+	 *
+	 * <p>
+	 * 実用上の頻度が高い品詞（名詞・動詞・形容詞）と全品詞共通の "word" フィールドのみを対象とします。
+	 * </p>
+	 */
+	public static final Set<String> DEFAULT_WORD_FIELDS = Set.of("word", "word.noun", "word.verb", "word.adj");
 
 	private SearchRecordEnrichers() {
 	}

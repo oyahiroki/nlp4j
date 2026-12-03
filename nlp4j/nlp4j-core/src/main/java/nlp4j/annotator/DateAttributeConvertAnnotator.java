@@ -1,8 +1,12 @@
 package nlp4j.annotator;
 
+import java.lang.invoke.MethodHandles;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import nlp4j.AbstractDocumentAnnotator;
 import nlp4j.Document;
@@ -22,9 +26,11 @@ import nlp4j.FieldAnnotator;
 public class DateAttributeConvertAnnotator extends AbstractDocumentAnnotator
 		implements DocumentAnnotator, FieldAnnotator {
 
-	String target = "date";
-	String format = null;
-	SimpleDateFormat sdf = null;
+	private static final Logger logger = LogManager.getLogger(MethodHandles.lookup().lookupClass());
+
+	private String target = "date";
+	private String format = null;
+	private SimpleDateFormat sdf = null;
 
 	@Override
 	public void setProperty(String key, String value) {
@@ -54,6 +60,16 @@ public class DateAttributeConvertAnnotator extends AbstractDocumentAnnotator
 
 		if (obj != null && obj instanceof Date == false) {
 			String value = obj.toString();
+
+			if (value == null) {
+				logger.info("value: null");
+				return;
+			}
+			if (value.isEmpty()) {
+				logger.info("value: {empty}");
+				return;
+			}
+
 			if (this.sdf == null) {
 				sdf = new SimpleDateFormat(this.format);
 			}

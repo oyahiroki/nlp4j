@@ -1,5 +1,6 @@
 package nlp4j.util;
 
+import java.lang.invoke.MethodHandles;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -16,11 +17,15 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 /**
  * @author Hiroki Oya
  *
  */
 public class DateUtils {
+	private static final Logger logger = LogManager.getLogger(MethodHandles.lookup().lookupClass());
 
 	private static final String YYYY_MM_DD_T_HH_MM_SS = "yyyy-MM-dd'T'HH:mm:ss";
 
@@ -270,6 +275,17 @@ public class DateUtils {
 	 * @return
 	 */
 	static public Date toDate(String iso8601) {
+
+		if (iso8601 == null) {
+			logger.info("value: null");
+			return null;
+		}
+
+		if (iso8601.isEmpty()) {
+			logger.info("value: {empty}");
+			return null;
+		}
+
 		try {
 			return sdf_ISO8601.get().parse(iso8601);
 		} catch (ParseException e) {

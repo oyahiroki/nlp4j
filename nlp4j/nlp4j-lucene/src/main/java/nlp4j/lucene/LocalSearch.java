@@ -1089,11 +1089,8 @@ public class LocalSearch implements AutoCloseable {
 		}
 	}
 
-	private static final Set<String> DEFAULT_WORD_FIELDS = Set.of("word", "word.noun", "word.verb", "word.adj",
-			"word.adp", "word.aux", "word.sym", "word.propn", "word.num", "word.adv");
-
 	private static void addDefaultWordFields(SearchSchema schema) {
-		for (String fieldName : DEFAULT_WORD_FIELDS) {
+		for (String fieldName : SearchRecordEnrichers.DEFAULT_WORD_FIELDS) {
 			schema.addIfAbsent(fieldName, FieldTypeDef.keyword().stored(true).aggregatable(true).multiValued(true));
 		}
 	}

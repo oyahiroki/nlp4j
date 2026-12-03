@@ -21,8 +21,6 @@ import nlp4j.util.StringUtils;
 
 public class EnglishSearchRecordEnricher implements SearchRecordEnricher {
 
-	private static final Set<String> DEFAULT_WORD_FIELDS = Set.of("word", "word.noun", "word.verb", "word.adj",
-			"word.adp", "word.aux", "word.sym", "word.propn", "word.num", "word.adv");
 
 	@Override
 	public void enrich(SearchRecord record) {
@@ -116,7 +114,7 @@ public class EnglishSearchRecordEnricher implements SearchRecordEnricher {
 				continue;
 			}
 
-			if (DEFAULT_WORD_FIELDS.contains("word." + upos.toLowerCase()) == false) {
+			if (!SearchRecordEnrichers.DEFAULT_WORD_FIELDS.contains("word." + upos.toLowerCase(Locale.ROOT))) {
 				continue;
 			}
 

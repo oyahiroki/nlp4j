@@ -97,9 +97,12 @@ public class AzureSearchDocumentImporter extends AbstractDocumentImporter implem
 		// reset buffer before posting so that documents are not re-sent
 		requestValueArray = new JsonArray();
 
-		System.err.println("<request>");
-		System.err.println(JsonUtils.prettyPrint(requestDocs));
-		System.err.println("</request>");
+		logger.info("<request/>");
+		if (logger.isDebugEnabled()) {
+			logger.debug("<request>");
+			logger.debug(JsonUtils.prettyPrint(requestDocs));
+			logger.debug("</request>");
+		}
 
 		JsonObject res = az.post("index", requestDocs);
 
@@ -109,10 +112,12 @@ public class AzureSearchDocumentImporter extends AbstractDocumentImporter implem
 		r.setOriginalResponseBody(res.toString());
 
 		if (r.getResponseCode() != 200) {
-			System.err.println("<response responsecode='" + r.getResponseCode() + "'>");
-			System.err.println(res);
-			System.err.println("</response>");
+			logger.info("<response responsecode='" + r.getResponseCode() + "'>");
+			logger.info(res);
+			logger.info("</response>");
 			throw new IOException("" + r.getResponseCode() + "," + r.getMessage());
+		} else {
+			logger.info("<response responsecode='" + r.getResponseCode() + "' />");
 		}
 
 	}

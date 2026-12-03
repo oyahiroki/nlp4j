@@ -3686,9 +3686,10 @@ public class LocalSearchTestCase extends TestCase {
 
 			assertEquals(1L, search.count());
 
-			assertTrue(search.getSchema().contains("word.conj"));
+			
+			assertTrue(search.getSchema().contains("word.conj")==false); // since 1.8.2.0
 
-			assertTrue(search.aggregate("word.conj", 100).size() > 0);
+			assertTrue(search.aggregate("word.conj", 100).size() == 0); // since 1.8.2.0
 		}
 	}
 
