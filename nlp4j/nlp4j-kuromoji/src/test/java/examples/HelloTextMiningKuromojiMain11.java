@@ -1,4 +1,4 @@
-package example;
+package examples;
 
 import nlp4j.Document;
 import nlp4j.DocumentAnnotator;
