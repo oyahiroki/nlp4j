@@ -5,7 +5,8 @@ import java.util.Objects;
 /**
  * 日本語形態素解析用ユーザー辞書の 1 エントリ（解析器の実装に依存しない表現）
  *
- * <p>JDK の型のみに依存する。
+ * <p>
+ * JDK の型のみに依存する。
  *
  * @since 1.3.7.24
  */
@@ -78,7 +79,7 @@ public final class JapaneseUserDicEntry {
 	/**
 	 * {@link JapaneseUserDicEntry} のビルダー
 	 */
-	public static class Builder {
+	public static final class Builder {
 
 		private String word;
 		private String lex;

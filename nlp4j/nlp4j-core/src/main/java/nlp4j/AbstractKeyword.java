@@ -2,7 +2,7 @@ package nlp4j;
 
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Objects;
 /**
  * created on: 2022-06-24
  * 
@@ -124,29 +124,25 @@ public abstract class AbstractKeyword implements Keyword {
 		this.relativeRate = relativeRate;
 	}
 
-	/**
-	 * TRUE: (facet is same) and (lex is same)
-	 */
+	@Override
 	public boolean equals(Object obj) {
-		if (this == obj) {
-			return true;
-		}
+	    if (this == obj) {
+	        return true;
+	    }
 
-		if (obj instanceof Keyword) {
-			Keyword kw = (Keyword) obj;
+	    if (!(obj instanceof Keyword)) {
+	        return false;
+	    }
 
-			// NULL チェックを先に実行
-			if (this.lex == null || kw.getLex() == null || this.facet == null || kw.getFacet() == null) {
-				// 両方nullの場合のみtrue
-				return (this.lex == null && kw.getLex() == null && this.facet == null && kw.getFacet() == null);
-			} else {
-				// 両方とも非nullの場合
-				return this.facet.equals(kw.getFacet()) && this.lex.equals(kw.getLex());
-			}
-		} //
-		else {
-			return super.equals(obj);
-		}
+	    Keyword kw = (Keyword) obj;
+
+	    return Objects.equals(this.lex, kw.getLex())
+	        && Objects.equals(this.facet, kw.getFacet());
+	}
+
+	@Override
+	public int hashCode() {
+	    return Objects.hash(facet, lex);
 	}
 
 	@Override
@@ -331,6 +327,7 @@ public abstract class AbstractKeyword implements Keyword {
 		addIfNotNull(ss, "upos", upos);
 		addIfNotNull(ss, "lex", lex);
 		addIfNotNull(ss, "str", str);
+		addIfNotNull(ss, "reading", reading);
 		return "[" + String.join(",", ss) + "]";
 	}
 }

@@ -75,32 +75,32 @@ public class Example010_ReadFileAsDocument {
 
 			System.out.println("--------");
 			{ // URL of JSON
-				System.out.println("https://nlp4j.sakura.ne.jp/test/example.jsonl");
-				URL url = new URL("https://nlp4j.sakura.ne.jp/test/example.jsonl");
+				System.out.println("https://test.nlp4j.org/example.jsonl");
+				URL url = new URL("https://test.nlp4j.org/example.jsonl");
 				DocumentUtil.stream(url).forEach(d -> {
 					System.out.println(d.toString());
 				});
 			}
 			System.out.println("--------");
 			{ // URL of JSON
-				System.out.println("https://nlp4j.sakura.ne.jp/test/example.jsonl.gz");
-				URL url = new URL("https://nlp4j.sakura.ne.jp/test/example.jsonl.gz");
+				System.out.println("https://test.nlp4j.org/example.jsonl.gz");
+				URL url = new URL("https://test.nlp4j.org/example.jsonl.gz");
 				DocumentUtil.stream(url).forEach(d -> {
 					System.out.println(d.toString());
 				});
 			}
 			System.out.println("--------");
 			{ // URL of CSV
-				System.out.println("https://nlp4j.sakura.ne.jp/test/example_utf8bom.csv");
-				URL url = new URL("https://nlp4j.sakura.ne.jp/test/example_utf8bom.csv");
+				System.out.println("https://test.nlp4j.org/example_utf8bom.csv");
+				URL url = new URL("https://test.nlp4j.org/example_utf8bom.csv");
 				DocumentUtil.stream(url).forEach(d -> {
 					System.out.println(d.toString());
 				});
 			}
 			System.out.println("--------");
 			{ // URL of CSV Gzip
-				System.out.println("https://nlp4j.sakura.ne.jp/test/example_utf8bom.csv.gz");
-				URL url = new URL("https://nlp4j.sakura.ne.jp/test/example_utf8bom.csv.gz");
+				System.out.println("https://test.nlp4j.org/example_utf8bom.csv.gz");
+				URL url = new URL("https://test.nlp4j.org/example_utf8bom.csv.gz");
 				DocumentUtil.stream(url).forEach(d -> {
 					System.out.println(d.toString());
 				});

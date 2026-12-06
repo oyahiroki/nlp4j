@@ -41,7 +41,7 @@ public class IOUtilsTestCase extends TestCase {
 	}
 
 	public void testStreamStringURL001() throws Exception {
-		URL url = new URL("https://nlp4j.sakura.ne.jp/test/example.jsonl");
+		URL url = new URL("https://test.nlp4j.org/example.jsonl");
 		IOUtils.stream(url).forEach(s -> {
 			System.out.println(s);
 		});

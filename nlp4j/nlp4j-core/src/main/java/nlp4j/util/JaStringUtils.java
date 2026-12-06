@@ -9,7 +9,7 @@ import java.util.List;
  * 
  * @author Hiroki Oya
  * @since 1.3.6.1
- *
+ * @deprecated
  */
 public class JaStringUtils {
 
@@ -70,8 +70,8 @@ public class JaStringUtils {
 	 * @param c
 	 * @return
 	 */
-	static boolean isHiragana(char c) {
-		return ((c >= 0x3041) && (c <= 0x3093));
+	static public boolean isHiragana(char c) {
+		return c >= '\u3041' && c <= '\u3096';
 	}
 
 	/**
@@ -81,7 +81,7 @@ public class JaStringUtils {
 	 * @return
 	 */
 	static public boolean isKatakana(char c) {
-		return ((c >= 0x30a1) && (c <= 0x30f3));
+		return c >= '\u30A1' && c <= '\u30F6';
 	}
 
 	/**
@@ -91,7 +91,7 @@ public class JaStringUtils {
 	 * @return
 	 */
 	static public String toHiragana(String s) {
-		StringBuffer sb = new StringBuffer();
+		StringBuilder sb = new StringBuilder(s.length());
 		for (int i = 0; i < s.length(); i++) {
 			char c = s.charAt(i);
 			if (isKatakana(c)) {
@@ -110,7 +110,7 @@ public class JaStringUtils {
 	 * @return
 	 */
 	static public String toKatakana(String s) {
-		StringBuffer sb = new StringBuffer();
+		StringBuilder sb = new StringBuilder(s.length());
 		for (int i = 0; i < s.length(); i++) {
 			char c = s.charAt(i);
 			if (isHiragana(c)) {
