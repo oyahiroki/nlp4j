@@ -8,3 +8,5 @@ mvn -N clean deploy -DperformRelease=true
 
 ```
 
+-N : --non-recursive
+
