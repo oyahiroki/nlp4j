@@ -1,4 +1,4 @@
-package nlp4j.test;
+package nlp4j.util;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
