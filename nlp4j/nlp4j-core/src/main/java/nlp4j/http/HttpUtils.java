@@ -1,22 +1,35 @@
+/*
+ * Copyright (C) 2026 Hiroki OYA
+ *
+ * Licensed under the Apache License, Version 2.0
+ */
 package nlp4j.http;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
-
-import org.apache.hc.client5.http.classic.methods.HttpGet;
-import org.apache.hc.client5.http.classic.methods.HttpHead;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.core5.http.io.HttpClientResponseHandler;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
+import java.util.List;
+import java.util.Locale;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 
 /**
  * 
  * @since 1.3.7.15
  */
 public class HttpUtils {
+
+	// Java 17: HttpClient is not AutoCloseable. Reuse one client for HTTP
+	// operations and close each response InputStream instead.
+	private static final java.net.http.HttpClient CLIENT = java.net.http.HttpClient.newBuilder()
+			.version(java.net.http.HttpClient.Version.HTTP_1_1)
+			.followRedirects(java.net.http.HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(30)).build();
 
 	/**
 	 * 指定された URL にアクセスし、HTTP ステータスコードが 200 (OK) であるかどうかを判定します。
@@ -38,21 +51,22 @@ public class HttpUtils {
 	 * @since 1.3.7.19
 	 */
 	public static boolean isStatus200(String url) {
-		// まず HEAD を試し、405/501 の場合のみ GET にフォールバック
-		try (CloseableHttpClient client = HttpClients.createDefault()) {
-			HttpClientResponseHandler<Boolean> handler = response -> {
-				int code = response.getCode();
-				if (code == 200) {
-					return true;
-				}
-				if (code == 405 || code == 501) { // HEAD未対応の典型
-					return client.execute(new HttpGet(url), r2 -> r2.getCode() == 200);
-				}
-				return false;
-			};
-			return client.execute(new HttpHead(url), handler);
-		} catch (Exception e) {
-			return false; // 例外時は false 扱い
+		try {
+			int status = getStatus(url, "HEAD");
+			if (status == 405 || status == 501) {
+				status = getStatus(url, "GET");
+			}
+			return status == 200;
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
+	private static int getStatus(String url, String method) throws IOException {
+		HttpResponse<InputStream> response = send(url, method);
+		// Only the status is needed. Do not buffer a potentially large GET body.
+		try (InputStream in = response.body()) {
+			return response.statusCode();
 		}
 	}
 
@@ -63,40 +77,140 @@ public class HttpUtils {
 	 * </pre>
 	 * 
 	 * @param url
-	 * @return Pair of <mimeType, base64data>
+	 * @return Pair of {@code (mimeType, base64data)}
 	 * @throws IOException : url response is not image
 	 * @since 1.3.7.15
 	 */
 	static public Base64Response fetchImageAsBase64(String url) throws IOException {
-		String mimeType = null;
-		String base64Image = null;
-		try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
-			HttpGet request = new HttpGet(url);
-			try ( //
-					@SuppressWarnings("deprecation")
-					CloseableHttpResponse response = httpClient.execute(request); //
-			) {
-				// MIMEタイプの取得
-				mimeType = response.getEntity().getContentType();
-//				System.out.println("MIME Type: " + mimeType);
-
-				if (mimeType.contains("image") == false) {
-					throw new IOException("not_image_url: " + mimeType + ", " + url);
-				}
-
-				// 画像データの取得とBASE64エンコード
-				try (InputStream inputStream = response.getEntity().getContent()) {
-					byte[] imageBytes = inputStream.readAllBytes();
-					base64Image = Base64.getEncoder().encodeToString(imageBytes);
-				}
-
-				// レスポンスの解放
-				EntityUtils.consume(response.getEntity());
+		HttpResponse<InputStream> response = get(url);
+		try (InputStream in = response.body()) {
+			requireSuccess(url, response);
+			String mimeType = response.headers().firstValue("Content-Type").orElse("");
+			if (!mimeType.trim().toLowerCase(Locale.ROOT).startsWith("image/")) {
+				throw new IOException("not_image_url: " + mimeType + ", " + url);
 			}
-		} catch (Exception e) {
-			throw new IOException(e);
+
+			byte[] imageBytes;
+			try (InputStream decoded = decodeBody(response)) {
+				imageBytes = decoded.readAllBytes();
+			}
+			return new Base64Response(mimeType, Base64.getEncoder().encodeToString(imageBytes));
 		}
-		return new Base64Response(mimeType, base64Image);
+	}
+
+	/**
+	 * Validates an absolute HTTP(S) URL without decoding escaped path components.
+	 */
+	static URI parseHttpUri(String url) throws IOException {
+		try {
+			URI uri = URI.create(url);
+			String scheme = uri.getScheme();
+			if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+				throw new IllegalArgumentException("Unsupported URL scheme");
+			}
+			if (uri.getHost() == null) {
+				throw new IllegalArgumentException("Missing HTTP host");
+			}
+			return uri;
+		} catch (IllegalArgumentException | NullPointerException e) {
+			throw new IOException("Invalid HTTP URL: " + url, e);
+		}
+	}
+
+	/**
+	 * Shared GET implementation. The caller must close the response body.
+	 */
+	static HttpResponse<InputStream> get(String url) throws IOException {
+		return send(url, "GET");
+	}
+
+	private static HttpResponse<InputStream> send(String url, String method) throws IOException {
+		try {
+			HttpRequest request = HttpRequest.newBuilder(parseHttpUri(url)).header("Accept-Encoding", "gzip, deflate")
+					.method(method, HttpRequest.BodyPublishers.noBody()).build();
+			return CLIENT.send(request, BodyHandlers.ofInputStream());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("HTTP request interrupted", e);
+		} catch (IllegalArgumentException e) {
+			throw new IOException("Invalid HTTP request: " + url, e);
+		}
+	}
+
+	/**
+	 * The caller owns and closes the response body even if this method throws.
+	 */
+	static void requireSuccess(String url, HttpResponse<?> response) throws IOException {
+		int status = response.statusCode();
+		if (status < 200 || status >= 300) {
+			throw new IOException("Unexpected response status: " + status + ", URL: " + url);
+		}
+	}
+
+	private static List<String> contentEncodings(HttpResponse<?> response) {
+		List<String> encodings = new ArrayList<>();
+		for (String value : response.headers().allValues("Content-Encoding")) {
+			for (String token : value.split(",")) {
+				String encoding = token.trim().toLowerCase(Locale.ROOT);
+				if (!encoding.isEmpty() && !"identity".equals(encoding)) {
+					encodings.add(encoding);
+				}
+			}
+		}
+		return encodings;
+	}
+
+	/**
+	 * Returns the length of the decoded body, or -1 when unknown. Content-Length
+	 * for compressed HTTP bodies describes encoded bytes.
+	 */
+	static long contentLength(HttpResponse<?> response) {
+		if (response.statusCode() == 204 || response.statusCode() == 205) {
+			return 0;
+		}
+		if (!contentEncodings(response).isEmpty()) {
+			return -1;
+		}
+		try {
+			return Math.max(-1, response.headers().firstValueAsLong("Content-Length").orElse(-1));
+		} catch (NumberFormatException e) {
+			return -1;
+		}
+	}
+
+	/**
+	 * Decodes HTTP content codings (not the file's media type). The caller must
+	 * close both the response body and the returned stream.
+	 */
+	static InputStream decodeBody(HttpResponse<InputStream> response) throws IOException {
+		InputStream in = response.body();
+		if (response.statusCode() == 204 || response.statusCode() == 205) {
+			return in;
+		}
+		try {
+			List<String> encodings = contentEncodings(response);
+			for (int i = encodings.size() - 1; i >= 0; i--) {
+				switch (encodings.get(i)) {
+				case "gzip":
+				case "x-gzip":
+					in = new GZIPInputStream(in);
+					break;
+				case "deflate":
+					in = new InflaterInputStream(in);
+					break;
+				default:
+					throw new IOException("Unsupported Content-Encoding: " + encodings.get(i));
+				}
+			}
+			return in;
+		} catch (IOException | RuntimeException e) {
+			try {
+				in.close();
+			} catch (IOException closeError) {
+				e.addSuppressed(closeError);
+			}
+			throw e;
+		}
 	}
 
 }

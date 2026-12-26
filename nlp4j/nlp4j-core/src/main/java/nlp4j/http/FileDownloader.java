@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2026 Hiroki OYA
+ *
+ * Licensed under the Apache License, Version 2.0
+ */
 package nlp4j.http;
 
 import java.io.File;
@@ -5,27 +10,25 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.invoke.MethodHandles;
-import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URI;
+import java.net.http.HttpResponse;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
-import org.apache.hc.client5.http.classic.methods.HttpGet;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.core5.http.HttpEntity;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
  * <p>
- * A utility class for downloading files from a given URL using Apache
- * HttpClient. Supports optional progress listener callbacks for tracking
+ * A utility class for downloading files from a given URL using the JDK standard
+ * HTTP client. Supports optional progress listener callbacks for tracking
  * download progress.
  * </p>
  * <p>
- * 指定したURLからファイルをダウンロードするためのユーティリティクラスです。 Apache HttpClient
+ * 指定したURLからファイルをダウンロードするためのユーティリティクラスです。 JDK 標準の HTTP クライアント
  * を使用し、進捗状況を通知するリスナーをオプションでサポートします。
  * </p>
  */
@@ -82,18 +85,14 @@ public class FileDownloader {
 	 * @throws IOException if an error occurs. / エラーが発生した場合
 	 */
 	static public void download(String url) throws IOException {
-		try {
-			new URL(url); // Basic validity check / URL妥当性の簡易チェック
-		} catch (MalformedURLException e) {
-			throw new IOException("Invalid URL: " + url);
+		URI uri = HttpUtils.parseHttpUri(url);
+		String path = uri.getRawPath();
+		String fileName = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
+		// Ignore query strings and fragments; do not decode escaped slashes.
+		if (fileName.isEmpty() || ".".equals(fileName) || "..".equals(fileName)) {
+			throw new IOException("file name is empty or invalid");
 		}
-		String fileName = url.substring(url.lastIndexOf('/') + 1);
-		if (fileName == null || fileName.isEmpty()) {
-			throw new IOException("file name is empty");
-		}
-		File outFile = new File(fileName);
-		boolean overwrite = false;
-		download(url, outFile, overwrite, null);
+		download(url, new File(fileName), false, null);
 	}
 
 	/**
@@ -128,82 +127,113 @@ public class FileDownloader {
 	public static void download(String url, File outFile, boolean overwrite, DownloadProgressListener listener)
 			throws IOException {
 
-		// Interval for progress reporting when total size unknown / 総サイズ不明時の進捗通知間隔
-		final long UNKNOWN_SIZE_NOTIFY_INTERVAL = 1L * 1024 * 1024; // 1MB
-
-		if (overwrite == false && outFile.exists()) {
-//			throw new IOException();
+		if (!overwrite && outFile.exists()) {
 			logger.info("File already exists: overwrite=" + overwrite + ",file=" + outFile.getAbsolutePath());
 			return;
 		}
 
-		try (final CloseableHttpClient client = HttpClients.createDefault();
-				final CloseableHttpResponse response = client.execute(new HttpGet(url))) {
+		Path target = outFile.toPath().toAbsolutePath();
+		Path temp = null;
+		try {
+			HttpResponse<InputStream> response = HttpUtils.get(url);
 
-			final int status = response.getCode();
-			if (status >= 200 && status < 300) {
-				final HttpEntity entity = response.getEntity();
-				final long total = (entity != null && entity.getContentLength() >= 0) ? entity.getContentLength() : -1;
+			// Always close the response, including non-2xx and callback failures.
+			try (InputStream responseBody = response.body()) {
+				HttpUtils.requireSuccess(url, response);
+				long total = HttpUtils.contentLength(response);
 
-				// Notify start / 開始通知
 				if (listener != null) {
 					listener.onStart(url, total);
 				}
 
-				// Create parent directories if needed / 必要に応じて親ディレクトリを作成
-				File parent = outFile.getAbsoluteFile().getParentFile();
-				if (parent != null) {
-					Files.createDirectories(parent.toPath());
+				Path parent = target.getParent();
+				if (parent == null) {
+					throw new IOException("Invalid output file: " + target);
 				}
+				Files.createDirectories(parent);
 
-				try (InputStream in = (entity != null) ? entity.getContent() : InputStream.nullInputStream();
-						OutputStream out = Files.newOutputStream(outFile.toPath(), StandardOpenOption.CREATE,
-								StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-
-					byte[] buf = new byte[8192];
-					long readTotal = 0;
-					int r;
-					int lastPercentNotified = -1; // Last integer percent notified / 最後に通知した整数％
-					long lastUnknownSizeNotified = 0; // Last bytes count notified when total unknown /
-														// 総サイズ不明時に最後に通知したバイト数
-
-					while ((r = in.read(buf)) != -1) {
-						out.write(buf, 0, r);
-						readTotal += r;
-
-						if (listener != null) {
-							if (total > 0) {
-								int percentInt = (int) Math.floor(readTotal * 100.0 / total);
-								if (percentInt > lastPercentNotified) {
-									lastPercentNotified = percentInt;
-									listener.onProgress(readTotal, total, (double) percentInt);
-								}
-							} else {
-								// Unknown total size: notify every fixed bytes / 総サイズ不明時：一定バイトごとに通知
-								if (readTotal - lastUnknownSizeNotified >= UNKNOWN_SIZE_NOTIFY_INTERVAL) {
-									lastUnknownSizeNotified = readTotal;
-									listener.onProgress(readTotal, -1, -1);
-								}
-							}
-						}
-					}
-					out.flush();
-
-					// Ensure final 100% notification / 最終的に100％を通知
-					if (listener != null && total > 0 && lastPercentNotified < 100) {
-						listener.onProgress(total, total, 100.0);
-					}
+				// Write to a temporary sibling first. An interrupted or failed
+				// download must not replace an existing file with incomplete data.
+				temp = Files.createTempFile(parent, ".nlp4j-download-", ".part");
+				try (InputStream in = HttpUtils.decodeBody(response); OutputStream out = Files.newOutputStream(temp)) {
+					copy(in, out, total, listener);
 				}
-
-				// Notify complete / 完了通知
-				if (listener != null) {
-					listener.onComplete(outFile);
-				}
-
-				logger.info("Downloaded: " + outFile.getAbsolutePath());
-			} else {
-				throw new IOException("Unexpected response status: " + status);
 			}
+
+			moveDownloadedFile(temp, target, overwrite);
+		} catch (IOException | RuntimeException | Error e) {
+			if (temp != null) {
+				try {
+					Files.deleteIfExists(temp);
+				} catch (IOException cleanupError) {
+					e.addSuppressed(cleanupError);
+				}
+			}
+			throw e;
+		}
+
+		// Notify completion only after the output file is fully installed.
+		if (listener != null) {
+			listener.onComplete(outFile);
+		}
+		logger.info("Downloaded: " + outFile.getAbsolutePath());
+	}
+
+	private static void copy(InputStream in, OutputStream out, long total, DownloadProgressListener listener)
+			throws IOException {
+		final long UNKNOWN_SIZE_NOTIFY_INTERVAL = 1024L * 1024L;
+		byte[] buf = new byte[8192];
+		long readTotal = 0;
+		long lastUnknownSizeNotified = 0;
+		int lastPercentNotified = -1;
+		int r;
+
+		while ((r = in.read(buf)) != -1) {
+			out.write(buf, 0, r);
+			readTotal += r;
+
+			if (listener != null) {
+				if (total > 0) {
+					// Report each changed integer percentage, but leave 100%
+					// until the body length has been verified.
+					int percent = (int) Math.floor(readTotal * 100.0 / total);
+					if (percent < 100 && percent > lastPercentNotified) {
+						lastPercentNotified = percent;
+						listener.onProgress(readTotal, total, percent);
+					}
+				} else if (total < 0 && readTotal - lastUnknownSizeNotified >= UNKNOWN_SIZE_NOTIFY_INTERVAL) {
+					lastUnknownSizeNotified = readTotal;
+					listener.onProgress(readTotal, -1, -1);
+				}
+			}
+		}
+
+		if (total >= 0 && readTotal != total) {
+			throw new IOException("Incomplete download: expected " + total + " bytes, received " + readTotal);
+		}
+		out.flush();
+
+		if (listener != null) {
+			if (total >= 0) {
+				listener.onProgress(readTotal, total, 100.0);
+			} else if (readTotal != lastUnknownSizeNotified) {
+				// Report the final byte count even for a small chunked response.
+				listener.onProgress(readTotal, -1, -1);
+			}
+		}
+	}
+
+	private static void moveDownloadedFile(Path temp, Path target, boolean overwrite) throws IOException {
+		if (!overwrite) {
+			// ATOMIC_MOVE could replace an existing target on some systems,
+			// so deliberately omit it when overwrite is disabled.
+			Files.move(temp, target);
+			return;
+		}
+		try {
+			Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		} catch (AtomicMoveNotSupportedException | FileAlreadyExistsException e) {
+			Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
 		}
 	}
 

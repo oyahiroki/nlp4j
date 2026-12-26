@@ -1,0 +1,89 @@
+package nlp4j.http;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.apache.commons.io.IOUtils;
+
+import junit.framework.TestCase;
+import nlp4j.NlpServiceResponse;
+
+public class JdkHttpClientTestCase extends TestCase {
+
+	public void testGetString() throws Exception {
+
+		try (HttpClient client = new JdkHttpClient();) {
+			String url = "https://test.nlp4j.org/test.txt";
+			NlpServiceResponse res = client.get(url);
+			System.err.println(res.getOriginalResponseBody());
+		}
+
+	}
+
+	public void testGetStringMapOfStringString() throws IOException {
+
+		String url = "https://test.nlp4j.org/test.txt";
+
+		Map<String, String> params = new LinkedHashMap<>();
+		params.put("param1", "value1");
+
+		try (HttpClient client = new JdkHttpClient();) {
+			NlpServiceResponse res = client.get(url, params);
+			System.err.println(res.getOriginalResponseBody());
+		}
+
+	}
+
+	public void testGetContentLength() throws IOException {
+		String url = "https://test.nlp4j.org/test.txt";
+
+		Map<String, String> params = new LinkedHashMap<>();
+		params.put("param1", "value1");
+
+		try (HttpClient client = new JdkHttpClient();) {
+			InputStream is = client.getInputStream(url, params);
+			System.err.println(IOUtils.toString(is, "UTF-8"));
+			is.close();
+		}
+	}
+
+	public void testGetInputStream() throws IOException {
+		String url = "https://test.nlp4j.org/test.txt";
+
+		Map<String, String> params = new LinkedHashMap<>();
+		params.put("param1", "value1");
+
+		try (HttpClient client = new JdkHttpClient();) {
+			InputStream is = client.getInputStream(url, params);
+			System.err.println(IOUtils.toString(is, "UTF-8"));
+			System.err.println(client.getContentLength());
+			is.close();
+		}
+	}
+
+	public void testPostStringMapOfStringStringString() throws IOException {
+		String url = "https://test.nlp4j.org/test.txt";
+		String requestBody = "{\"test\":\"This is test.\"}";
+
+		Map<String, String> params = new LinkedHashMap<>();
+		params.put("param1", "value1");
+
+		try (HttpClient client = new JdkHttpClient();) {
+			NlpServiceResponse res = client.post(url, params, requestBody);
+			System.err.println(res.getOriginalResponseBody());
+		}
+	}
+
+	public void testPostStringString() throws IOException {
+		String url = "https://test.nlp4j.org/test.txt";
+		String requestBody = "{\"test\":\"This is test.\"}";
+
+		try (HttpClient client = new JdkHttpClient();) {
+			NlpServiceResponse res = client.post(url, requestBody);
+			System.err.println(res.getOriginalResponseBody());
+		}
+	}
+
+}

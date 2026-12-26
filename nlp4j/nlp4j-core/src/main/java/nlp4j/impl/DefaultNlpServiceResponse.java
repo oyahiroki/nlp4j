@@ -55,6 +55,9 @@ public class DefaultNlpServiceResponse implements NlpServiceResponse {
 //		List<String> values = this.headers.get("content-type");
 //		System.err.println(values.toString().contains("json"));
 
+		if(this.headers== null) {
+			return null;
+		}
 		if (this.headers != null && this.headers.get("content-type").toString().contains("json")) {
 			Gson gson = new Gson();
 			JsonObject jo = gson.fromJson(this.originalResponseBody, JsonObject.class);

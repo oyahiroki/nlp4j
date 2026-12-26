@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2026 Hiroki OYA
+ *
+ * Licensed under the Apache License, Version 2.0
+ */
 package nlp4j.http;
 
 public class HttpClientBuilder {
@@ -11,9 +16,9 @@ public class HttpClientBuilder {
 	public HttpClient build() {
 		if (this.user != null && this.password != null && this.protocol != null && this.hostname != null
 				&& this.port != -1) {
-			return new HttpClient5(user, password, protocol, hostname, port);
+			return new JdkHttpClient(user, password, protocol, hostname, port);
 		}
-		return new HttpClient5();
+		return new JdkHttpClient();
 	}
 
 	public HttpClientBuilder hostname(String hostname) {
